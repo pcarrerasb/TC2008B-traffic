@@ -13,6 +13,7 @@ class CityModel(Model):
 
         self.num_agents = N
         self.traffic_lights = []
+        self.destinations = []
 
         with open("city_files/2025_base.txt") as baseFile:
             lines = baseFile.readlines()
@@ -45,8 +46,21 @@ class CityModel(Model):
 
                     elif col == "D":
                         agent = Destination(self, cell)
+                        self.destinations.append(cell)
+
+        self.startCells = [
+            self.grid[(0, 0)],
+            self.grid[(self.width - 1, 0)],
+            self.grid[(0, self.height - 1)],
+            self.grid[(self.width - 1, self.height - 1)],
+        ]
 
         self.running = True
 
     def step(self):
+        if self.steps % 10 == 0:
+            for cell in self.startCells:
+                if not any(isinstance(obj, Car) for obj in cell.agents):
+                    Car(self, cell, self.random.choice(self.destinations))
+
         self.agents.shuffle_do("step")
