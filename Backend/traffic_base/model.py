@@ -1,0 +1,52 @@
+from mesa import Model
+from mesa.discrete_space import OrthogonalMooreGrid
+from .agent import *
+import json
+
+
+class CityModel(Model):
+    def __init__(self, N, seed=42):
+
+        super().__init__(seed=seed)
+
+        dataDictionary = json.load(open("city_files/mapDictionary.json"))
+
+        self.num_agents = N
+        self.traffic_lights = []
+
+        with open("city_files/2025_base.txt") as baseFile:
+            lines = baseFile.readlines()
+            self.width = len(lines[0].strip())
+            self.height = len(lines)
+
+            self.grid = OrthogonalMooreGrid(
+                [self.width, self.height], capacity=100, torus=False
+            )
+
+            for r, row in enumerate(lines):
+                for c, col in enumerate(row.strip()):
+
+                    cell = self.grid[(c, self.height - r - 1)]
+
+                    if col in ["v", "^", ">", "<"]:
+                        agent = Road(self, cell, dataDictionary[col])
+
+                    elif col in ["S", "s"]:
+                        agent = Traffic_Light(
+                            self,
+                            cell,
+                            False if col == "S" else True,
+                            int(dataDictionary[col]),
+                        )
+                        self.traffic_lights.append(agent)
+
+                    elif col == "#":
+                        agent = Obstacle(self, cell)
+
+                    elif col == "D":
+                        agent = Destination(self, cell)
+
+        self.running = True
+
+    def step(self):
+        self.agents.shuffle_do("step")
