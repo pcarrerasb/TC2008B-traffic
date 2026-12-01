@@ -12,7 +12,10 @@ class Car(CellAgent):
         if self.cell == self.destination:
             self.remove()
         else:
-            self.cell = self.model.grid[self.path.pop(0)]
+            nextCell = self.model.grid[self.path[0]]
+            if not any(isinstance(obj, Car) or (isinstance(obj, Traffic_Light) and not obj.state) for obj in nextCell.agents):
+                self.cell = nextCell
+                self.path.pop(0)
 
 class Traffic_Light(FixedAgent):
     def __init__(self, model, cell, state = False, timeToChange = 10):
