@@ -2,6 +2,7 @@ from mesa import Model
 from mesa.discrete_space import OrthogonalMooreGrid
 from .agent import *
 import json
+import networkx as nx
 
 
 class CityModel(Model):
@@ -47,6 +48,40 @@ class CityModel(Model):
                     elif col == "D":
                         agent = Destination(self, cell)
                         self.destinations.append(cell)
+
+        moves = {"Right": (1, 0), "Left": (-1, 0), "Up": (0, 1), "Down": (0, -1)}
+        directions = {}
+
+        for cell in self.grid.all_cells:
+            for obj in cell.agents:
+                if isinstance(obj, Road):
+                    directions[cell.coordinate] = moves[obj.direction]
+
+        for light in self.traffic_lights:
+            x, y = light.cell.coordinate
+            for dx, dy in moves.values():
+                if directions.get((x - dx, y - dy)) == (dx, dy):
+                    directions[(x, y)] = (dx, dy)
+
+        self.graph = nx.DiGraph()
+        self.graph.add_nodes_from(cell.coordinate for cell in self.grid.all_cells)
+
+        for (x, y), (dx, dy) in directions.items():
+            front = (x + dx, y + dy)
+            if front in self.graph and not any(isinstance(obj, Obstacle) for obj in self.grid[front].agents):
+                self.graph.add_edge((x, y), front)
+
+            for side in [1, -1]:
+                diagonal = (x + dx + dy * side, y + dy + dx * side)
+                if diagonal in directions and directions[diagonal] not in [(-dx, -dy), (-dy * side, -dx * side)]:
+                    self.graph.add_edge((x, y), diagonal)
+
+        for cell in self.destinations:
+            x, y = cell.coordinate
+            for dx, dy in moves.values():
+                neighbor = (x + dx, y + dy)
+                if neighbor in self.graph and any(isinstance(obj, Road) for obj in self.grid[neighbor].agents):
+                    self.graph.add_edge(neighbor, (x, y))
 
         self.startCells = [
             self.grid[(0, 0)],
