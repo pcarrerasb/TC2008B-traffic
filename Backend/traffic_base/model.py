@@ -94,6 +94,9 @@ class CityModel(Model):
 
     def step(self):
         if self.steps % 10 == 0:
+            if all(any(isinstance(obj, Car) for obj in cell.agents) for cell in self.startCells):
+                self.running = False
+
             for cell in self.startCells:
                 if not any(isinstance(obj, Car) for obj in cell.agents):
                     Car(self, cell, self.random.choice(self.destinations))
