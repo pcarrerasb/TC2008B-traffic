@@ -9,11 +9,11 @@ import { Object3DProgram } from '../libs/object3d_multi_shader.ts';
 import { Camera3D } from '../libs/camera3d.ts';
 import { cubeFaceColors } from '../libs/shapes.ts';
 
-import { agents, obstacles, initAgentsModel,
-         update, getAgents, getObstacles } from '../libs/api_connection.js';
+import { agents, obstacles, roads, destinations, trafficLights, initAgentsModel,
+         update, getAgents, getObstacles, getRoads, getDestinations, getTrafficLights } from '../libs/api_connection.js';
 
-import vsColorGLSL from '../assets/shaders/vs_color.glsl?raw';
-import fsColorGLSL from '../assets/shaders/fs_color.glsl?raw';
+import vsFlatGLSL from '../assets/shaders/vs_flat.glsl?raw';
+import fsFlatGLSL from '../assets/shaders/fs_flat.glsl?raw';
 
 class APIConnectionScene extends Scene {
 
@@ -32,20 +32,19 @@ class APIConnectionScene extends Scene {
 
     constructor(gl: WebGL2RenderingContext) {
         super(gl, {
-            color: {vs: vsColorGLSL, fs: fsColorGLSL},
+            flat: {vs: vsFlatGLSL, fs: fsFlatGLSL},
         });
 
         this.camera = new Camera3D(
             0,
-            10,
-            4,
-            0.8,
+            45,
+            0,
+            1.0,
             [0, 0, 10],
-            [0, 0, 0]);
-        this.camera.panOffset = [0, 8, 0];
+            [17.5, 0, -17]);
         this.camera.setupControls();
 
-        this.object = this.addObject('cube', 'color', cubeFaceColors(0.5), randomColor());
+        this.object = this.addObject('cube', 'flat', cubeFaceColors(0.5), randomColor());
     }
 
     prepareObject(object: Object3DProgram, viewProjectionMatrix: Mat4): void {
@@ -78,6 +77,8 @@ class APIConnectionScene extends Scene {
             u_diffuseColor: object.color,
             u_specularColor: object.color,
             u_shininess: object.shininess,
+            u_color: object.color,
+            u_transforms: wvpMat,
         }
 
         this.drawObject('cube', uniforms);
@@ -103,6 +104,9 @@ class APIConnectionScene extends Scene {
         this.camera.checkKeys();
         const viewProjectionMatrix = this.camera.setupViewProjection(gl);
 
+        this.renderRoads(viewProjectionMatrix);
+        this.renderDestinations(viewProjectionMatrix);
+        this.renderTrafficLights(viewProjectionMatrix);
         this.renderObstacles(viewProjectionMatrix, deltaTime);
         this.renderAgents(viewProjectionMatrix, deltaTime);
 
@@ -121,6 +125,33 @@ class APIConnectionScene extends Scene {
         deltaTime: number
     ): void {
         for (const object of obstacles) {
+                this.prepareObject(object, viewProjectionMatrix);
+        }
+
+    }
+
+    renderRoads(
+        viewProjectionMatrix: Mat4
+    ): void {
+        for (const object of roads) {
+                this.prepareObject(object, viewProjectionMatrix);
+        }
+
+    }
+
+    renderDestinations(
+        viewProjectionMatrix: Mat4
+    ): void {
+        for (const object of destinations) {
+                this.prepareObject(object, viewProjectionMatrix);
+        }
+
+    }
+
+    renderTrafficLights(
+        viewProjectionMatrix: Mat4
+    ): void {
+        for (const object of trafficLights) {
                 this.prepareObject(object, viewProjectionMatrix);
         }
 
@@ -162,6 +193,9 @@ async function main(): Promise<number> {
 
     await getAgents(scene, 'cube');
     await getObstacles(scene, 'cube');
+    await getRoads(scene, 'cube');
+    await getDestinations(scene, 'cube');
+    await getTrafficLights(scene, 'cube');
 
     scene.setupUI();
     scene.draw(0);
