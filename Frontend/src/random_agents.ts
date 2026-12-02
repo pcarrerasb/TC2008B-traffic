@@ -84,6 +84,60 @@ class APIConnectionScene extends Scene {
         this.drawObject('cube', uniforms);
     }
 
+    prepareCar(object: Object3DProgram, viewProjectionMatrix: Mat4, deltaTime: number): void {
+
+        const fract: number = Math.min(this.elapsed / this.settings.updateDelay, 1);
+        const v3_old: Vec3 = object.oldPosArray as Vec3;
+        const v3_dir: Vec3 = V3.subtract(object.posArray, v3_old);
+        const v3_tra: Vec3 = V3.add(v3_old, V3.scale(v3_dir, fract));
+        v3_tra[1] += 0.3;
+
+        if (V3.length(v3_dir) > 0) {
+            object.transforms.rr.y = Math.atan2(-v3_dir[2], v3_dir[0]);
+            object.transforms.rr.x += deltaTime * 0.01;
+        }
+
+        const rotYMat: Mat4 = M4.rotationY(object.transforms.rr.y);
+        const traMat: Mat4 = M4.translation(v3_tra);
+
+        let carTransforms: Mat4 = M4.identity();
+        carTransforms = M4.multiply(rotYMat, carTransforms);
+        carTransforms = M4.multiply(traMat, carTransforms);
+
+        const scaMat: Mat4 = M4.scale(V3.create(0.8, 0.3, 0.45));
+
+        let bodyTransforms: Mat4 = M4.identity();
+        bodyTransforms = M4.multiply(scaMat, bodyTransforms);
+        bodyTransforms = M4.multiply(carTransforms, bodyTransforms);
+
+        let uniforms = {
+            u_color: object.color,
+            u_transforms: M4.multiply(viewProjectionMatrix, bodyTransforms),
+        }
+
+        this.drawObject('cube', uniforms);
+
+        const wheelScaMat: Mat4 = M4.scale(V3.create(0.24, 0.24, 0.1));
+        const wheelRotMat: Mat4 = M4.rotationZ(-object.transforms.rr.x);
+
+        for (const [x, z] of [[0.25, 0.25], [0.25, -0.25], [-0.25, 0.25], [-0.25, -0.25]]) {
+            const wheelTraMat: Mat4 = M4.translation(V3.create(x, -0.15, z));
+
+            let wheelTransforms: Mat4 = M4.identity();
+            wheelTransforms = M4.multiply(wheelScaMat, wheelTransforms);
+            wheelTransforms = M4.multiply(wheelRotMat, wheelTransforms);
+            wheelTransforms = M4.multiply(wheelTraMat, wheelTransforms);
+            wheelTransforms = M4.multiply(carTransforms, wheelTransforms);
+
+            uniforms = {
+                u_color: [0, 0, 0, 1],
+                u_transforms: M4.multiply(viewProjectionMatrix, wheelTransforms),
+            }
+
+            this.drawObject('cube', uniforms);
+        }
+    }
+
     async render(deltaTime: number): Promise<number> {
         const { gl } = this;
 
@@ -162,7 +216,7 @@ class APIConnectionScene extends Scene {
         deltaTime: number
     ): void {
         for (const object of agents) {
-                this.prepareObject(object, viewProjectionMatrix);
+                this.prepareCar(object, viewProjectionMatrix, deltaTime);
         }
 
     }

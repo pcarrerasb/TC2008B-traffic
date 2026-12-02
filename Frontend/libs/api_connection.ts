@@ -49,24 +49,24 @@ export async function getAgents(
             let result = await response.json();
 
 
-            if (agents.length == 0) {
-                for (const agent of result.positions) {
+            for (const agent of result.positions) {
+                const current_agent = agents.find((object3d) => object3d.id == agent.id);
+
+                if(current_agent != undefined){
+                    current_agent.oldPosArray = current_agent.posArray;
+                    current_agent.setPosition(agent.x, agent.y, -agent.z);
+                } else {
                     const newAgent = scene.duplicateObject(name + agent.id, name, randomColor());
                     newAgent.id = agent.id;
                     newAgent.setPosition(agent.x, agent.y, -agent.z);
                     newAgent['oldPosArray'] = newAgent.posArray;
                     agents.push(newAgent);
                 }
+            }
 
-            } else {
-                for (const agent of result.positions) {
-                    const current_agent = agents.find((object3d) => object3d.id == agent.id);
-
-                    if(current_agent != undefined){
-                        current_agent.oldPosArray = current_agent.posArray;
-                        current_agent.setPosition(agent.x, agent.y, -agent.z);
-                    }
-
+            for (let i = agents.length - 1; i >= 0; i--) {
+                if (!result.positions.some((agent: any) => agent.id == agents[i].id)) {
+                    agents.splice(i, 1);
                 }
             }
         }
