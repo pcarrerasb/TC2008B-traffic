@@ -5,8 +5,8 @@ from traffic_base.agent import *
 from traffic_base.model import CityModel
 
 number_agents = 10
-width = 28
-height = 28
+width = 36
+height = 35
 cityModel = None
 currentStep = 0
 
@@ -98,6 +98,96 @@ def getObstacles():
             return jsonify({"message": "Error with obstacle positions"}), 500
 
 
+@app.route("/getTrafficLights", methods=["GET"])
+@cross_origin()
+def getTrafficLights():
+    global cityModel
+
+    if request.method == "GET":
+        try:
+
+            trafficLightCells = cityModel.grid.all_cells.select(
+                lambda cell: any(isinstance(obj, Traffic_Light) for obj in cell.agents)
+            )
+
+            agents = [
+                (cell.coordinate, agent)
+                for cell in trafficLightCells
+                for agent in cell.agents
+                if isinstance(agent, Traffic_Light)
+            ]
+
+            trafficLightPositions = [
+                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1], "state": a.state}
+                for (coordinate, a) in agents
+            ]
+
+            return jsonify({"positions": trafficLightPositions})
+        except Exception as e:
+            print(e)
+            return jsonify({"message": "Error with traffic light positions"}), 500
+
+
+@app.route("/getRoads", methods=["GET"])
+@cross_origin()
+def getRoads():
+    global cityModel
+
+    if request.method == "GET":
+        try:
+
+            roadCells = cityModel.grid.all_cells.select(
+                lambda cell: any(isinstance(obj, Road) for obj in cell.agents)
+            )
+
+            agents = [
+                (cell.coordinate, agent)
+                for cell in roadCells
+                for agent in cell.agents
+                if isinstance(agent, Road)
+            ]
+
+            roadPositions = [
+                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1]}
+                for (coordinate, a) in agents
+            ]
+
+            return jsonify({"positions": roadPositions})
+        except Exception as e:
+            print(e)
+            return jsonify({"message": "Error with road positions"}), 500
+
+
+@app.route("/getDestinations", methods=["GET"])
+@cross_origin()
+def getDestinations():
+    global cityModel
+
+    if request.method == "GET":
+        try:
+
+            destinationCells = cityModel.grid.all_cells.select(
+                lambda cell: any(isinstance(obj, Destination) for obj in cell.agents)
+            )
+
+            agents = [
+                (cell.coordinate, agent)
+                for cell in destinationCells
+                for agent in cell.agents
+                if isinstance(agent, Destination)
+            ]
+
+            destinationPositions = [
+                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1]}
+                for (coordinate, a) in agents
+            ]
+
+            return jsonify({"positions": destinationPositions})
+        except Exception as e:
+            print(e)
+            return jsonify({"message": "Error with destination positions"}), 500
+
+
 @app.route("/update", methods=["GET"])
 @cross_origin()
 def updateModel():
@@ -110,6 +200,7 @@ def updateModel():
                 {
                     "message": f"Model updated to step {currentStep}.",
                     "currentStep": currentStep,
+                    "running": cityModel.running,
                 }
             )
         except Exception as e:
