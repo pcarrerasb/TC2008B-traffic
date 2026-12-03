@@ -4,16 +4,17 @@ import * as twgl from 'twgl-base.js';
 import GUI from 'lil-gui';
 import { M4, V3, type Mat4, type Vec3 } from '../libs/3d-lib';
 import { Scene } from '../libs/scene_multi_shader.js';
-import { randomColor } from '../libs/color.ts';
+import { randomColor, type Color } from '../libs/color.ts';
 import { Object3DProgram } from '../libs/object3d_multi_shader.ts';
 import { Camera3D } from '../libs/camera3d.ts';
+import { Light3D } from '../libs/light3d.ts';
 import { cubeFaceColors } from '../libs/shapes.ts';
 
 import { agents, obstacles, roads, destinations, trafficLights, initAgentsModel,
          update, getAgents, getObstacles, getRoads, getDestinations, getTrafficLights } from '../libs/api_connection.js';
 
-import vsFlatGLSL from '../assets/shaders/vs_flat.glsl?raw';
-import fsFlatGLSL from '../assets/shaders/fs_flat.glsl?raw';
+import vsPhongGLSL from '../assets/shaders/vs_phong.glsl?raw';
+import fsPhongGLSL from '../assets/shaders/fs_phong.glsl?raw';
 
 class APIConnectionScene extends Scene {
 
@@ -29,10 +30,11 @@ class APIConnectionScene extends Scene {
     camera: Camera3D;
     object: Object3DProgram;
     elapsed: number = 0;
+    running: boolean = true;
 
     constructor(gl: WebGL2RenderingContext) {
         super(gl, {
-            flat: {vs: vsFlatGLSL, fs: fsFlatGLSL},
+            phong: {vs: vsPhongGLSL, fs: fsPhongGLSL},
         });
 
         this.camera = new Camera3D(
@@ -44,10 +46,18 @@ class APIConnectionScene extends Scene {
             [17.5, 0, -17]);
         this.camera.setupControls();
 
-        this.object = this.addObject('cube', 'flat', cubeFaceColors(0.5), randomColor());
+        this.addLight('light', new Light3D(
+            0,
+            [17.5, 30, -17],
+            [0.3, 0.3, 0.3, 1.0],
+            [1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0],
+        ));
+
+        this.object = this.addObject('cube', 'phong', cubeFaceColors(0.5), randomColor());
     }
 
-    prepareObject(object: Object3DProgram, viewProjectionMatrix: Mat4): void {
+    prepareObject(object: Object3DProgram, viewProjectionMatrix: Mat4, ambientColor: Color = object.color): void {
 
         const v3_tra: Vec3 = object.posArray;
         const v3_sca: Vec3 = object.scaArray;
@@ -73,12 +83,10 @@ class APIConnectionScene extends Scene {
             u_world: transforms,
             u_worldViewProjection: wvpMat,
             u_worldInverseTransform: normalMat,
-            u_ambientColor: object.color,
+            u_ambientColor: ambientColor,
             u_diffuseColor: object.color,
             u_specularColor: object.color,
-            u_shininess: object.shininess,
-            u_color: object.color,
-            u_transforms: wvpMat,
+            u_shininess: this.object.shininess,
         }
 
         this.drawObject('cube', uniforms);
@@ -111,8 +119,13 @@ class APIConnectionScene extends Scene {
         bodyTransforms = M4.multiply(carTransforms, bodyTransforms);
 
         let uniforms = {
-            u_color: object.color,
-            u_transforms: M4.multiply(viewProjectionMatrix, bodyTransforms),
+            u_world: bodyTransforms,
+            u_worldViewProjection: M4.multiply(viewProjectionMatrix, bodyTransforms),
+            u_worldInverseTransform: M4.transpose(M4.inverse(bodyTransforms)),
+            u_ambientColor: object.color,
+            u_diffuseColor: object.color,
+            u_specularColor: object.color,
+            u_shininess: this.object.shininess,
         }
 
         this.drawObject('cube', uniforms);
@@ -130,8 +143,13 @@ class APIConnectionScene extends Scene {
             wheelTransforms = M4.multiply(carTransforms, wheelTransforms);
 
             uniforms = {
-                u_color: [0, 0, 0, 1],
-                u_transforms: M4.multiply(viewProjectionMatrix, wheelTransforms),
+                u_world: wheelTransforms,
+                u_worldViewProjection: M4.multiply(viewProjectionMatrix, wheelTransforms),
+                u_worldInverseTransform: M4.transpose(M4.inverse(wheelTransforms)),
+                u_ambientColor: [0, 0, 0, 1],
+                u_diffuseColor: [0, 0, 0, 1],
+                u_specularColor: [0, 0, 0, 1],
+                u_shininess: this.object.shininess,
             }
 
             this.drawObject('cube', uniforms);
@@ -147,8 +165,14 @@ class APIConnectionScene extends Scene {
         gl.enable(gl.CULL_FACE);
         gl.enable(gl.DEPTH_TEST);
 
+        const light = this.getLight('light');
+
         const globalUniforms = {
+            u_lightWorldPosition: light.posArray,
             u_viewWorldPosition: this.camera.posArray,
+            u_ambientLight: light.ambient,
+            u_diffuseLight: light.diffuse,
+            u_specularLight: light.specular,
         }
         for (const [_name, program] of this.programs) {
             gl.useProgram(program.program);
@@ -164,9 +188,9 @@ class APIConnectionScene extends Scene {
         this.renderObstacles(viewProjectionMatrix, deltaTime);
         this.renderAgents(viewProjectionMatrix, deltaTime);
 
-        if (this.elapsed >= this.settings.updateDelay) {
+        if (this.running && this.elapsed >= this.settings.updateDelay) {
             this.elapsed = 0;
-            await update(this, 'cube');
+            this.running = await update(this, 'cube');
         } else {
             this.elapsed += deltaTime;
         }
@@ -205,8 +229,10 @@ class APIConnectionScene extends Scene {
     renderTrafficLights(
         viewProjectionMatrix: Mat4
     ): void {
+        const light = this.getLight('light');
+
         for (const object of trafficLights) {
-                this.prepareObject(object, viewProjectionMatrix);
+                this.prepareObject(object, viewProjectionMatrix, object.color.map((value, i) => value / light.ambient[i]) as Color);
         }
 
     }
@@ -227,6 +253,14 @@ class APIConnectionScene extends Scene {
         const animFolder = gui.addFolder('Animation:')
 
         animFolder.add( this.settings, 'updateDelay', 0, 2000)
+
+        const lightFolder = gui.addFolder('Light:')
+        lightFolder.add( this.getLight('light').position, 'x', -60, 60)
+            .name('Position X').decimals(2)
+        lightFolder.add( this.getLight('light').position, 'y', -60, 60)
+            .name('Position Y').decimals(2)
+        lightFolder.add( this.getLight('light').position, 'z', -60, 60)
+            .name('Position Z').decimals(2)
     }
 }
 

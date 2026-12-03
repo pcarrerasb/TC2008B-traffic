@@ -208,10 +208,33 @@ export async function update(
         let response = await fetch(agent_server_uri + "update");
 
         if (response.ok) {
+            let result = await response.json();
+
             await getAgents(scene, name);
+
+            let lightsResponse = await fetch(agent_server_uri + "getTrafficLights");
+
+            if (lightsResponse.ok) {
+                let lightsResult = await lightsResponse.json();
+
+                for (const trafficLight of lightsResult.positions) {
+                    const current_light = trafficLights.find((object3d) => object3d.id == trafficLight.id);
+
+                    if (current_light != undefined) {
+                        current_light.color = trafficLight.state ? [0, 1, 0, 1] : [1, 0, 0, 1];
+                    }
+                }
+            }
+
+            if (!result.running) {
+                console.log("La simulación terminó");
+                return false;
+            }
         }
 
     } catch (error) {
         console.log(error);
     }
+
+    return true;
 }
