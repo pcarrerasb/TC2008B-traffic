@@ -1,6 +1,6 @@
 'use strict';
 
-import { randomColor } from '../libs/color.ts';
+import { randomColor, type Color } from '../libs/color.ts';
 import { Object3DProgram } from './object3d_multi_shader';
 import { Scene } from '../libs/scene_multi_shader.js';
 
@@ -11,6 +11,14 @@ export const obstacles: Object3DProgram[] = [];
 export const roads: Object3DProgram[] = [];
 export const destinations: Object3DProgram[] = [];
 export const trafficLights: Object3DProgram[] = [];
+
+const buildingColors: Color[] = [
+    [0.75, 0.75, 0.75, 1],
+    [0.55, 0.56, 0.58, 1],
+    [0.85, 0.78, 0.62, 1],
+    [0.66, 0.34, 0.26, 1],
+    [0.46, 0.53, 0.62, 1]
+];
 
 const initData = {
     NAgents: 20,
@@ -87,11 +95,31 @@ export async function getObstacles(
             let result = await response.json();
 
             for (const obstacle of result.positions) {
-                const newObstacle = scene.duplicateObject(name + obstacle.id, name, [0.75, 0.75, 0.75, 1]);
+                const newGround = scene.duplicateObject(name + obstacle.id + 'ground', name, [0.42, 0.42, 0.42, 1]);
+                newGround.id = obstacle.id;
+                newGround.setPosition(obstacle.x, obstacle.y, -obstacle.z);
+                newGround.transforms.s = {x: 1, y: 0.1, z: 1};
+                obstacles.push(newGround);
+
+                const height = 1 + Math.random() * 3;
+                const width = 0.6 + Math.random() * 0.4;
+                const depth = 0.6 + Math.random() * 0.4;
+
+                const newObstacle = scene.duplicateObject(name + obstacle.id, name, buildingColors[Math.floor(Math.random() * buildingColors.length)]);
                 newObstacle.id = obstacle.id;
-                newObstacle.setPosition(obstacle.x, obstacle.y, -obstacle.z);
-                newObstacle.transforms.s = {x: 1, y: 2, z: 1};
+                newObstacle.setPosition(obstacle.x, obstacle.y + 0.05 + height / 2, -obstacle.z);
+                newObstacle.transforms.s = {x: width, y: height, z: depth};
                 obstacles.push(newObstacle);
+
+                if (Math.random() < 0.25) {
+                    const topHeight = 0.5 + Math.random();
+
+                    const newTop = scene.duplicateObject(name + obstacle.id + 'top', name, buildingColors[Math.floor(Math.random() * buildingColors.length)]);
+                    newTop.id = obstacle.id;
+                    newTop.setPosition(obstacle.x, obstacle.y + 0.05 + height + topHeight / 2, -obstacle.z);
+                    newTop.transforms.s = {x: width * 0.6, y: topHeight, z: depth * 0.6};
+                    obstacles.push(newTop);
+                }
             }
         }
 

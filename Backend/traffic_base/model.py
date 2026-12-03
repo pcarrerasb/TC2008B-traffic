@@ -83,6 +83,11 @@ class CityModel(Model):
                 if neighbor in self.graph and any(isinstance(obj, Road) for obj in self.grid[neighbor].agents):
                     self.graph.add_edge(neighbor, (x, y))
 
+        for light in self.traffic_lights:
+            for direction, move in moves.items():
+                if directions[light.cell.coordinate] == move:
+                    Road(self, light.cell, direction)
+
         self.startCells = [
             self.grid[(0, 0)],
             self.grid[(self.width - 1, 0)],
