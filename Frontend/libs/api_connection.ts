@@ -63,11 +63,13 @@ export async function getAgents(
                 if(current_agent != undefined){
                     current_agent.oldPosArray = current_agent.posArray;
                     current_agent.setPosition(agent.x, agent.y, -agent.z);
+                    current_agent.stopped = agent.stopped;
                 } else {
                     const newAgent = scene.duplicateObject(name + agent.id, name, randomColor());
                     newAgent.id = agent.id;
                     newAgent.setPosition(agent.x, agent.y, -agent.z);
                     newAgent['oldPosArray'] = newAgent.posArray;
+                    newAgent.stopped = agent.stopped;
                     agents.push(newAgent);
                 }
             }

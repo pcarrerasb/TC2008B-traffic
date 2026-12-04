@@ -154,6 +154,32 @@ class APIConnectionScene extends Scene {
 
             this.drawObject('cube', uniforms);
         }
+
+        const light = this.getLight('light');
+        const brakeColor: Color = object.stopped ? [1, 0, 0, 1] : [0.3, 0, 0, 1];
+        const brakeAmbient: Color = object.stopped ? brakeColor.map((value, i) => value / light.ambient[i]) as Color : brakeColor;
+        const brakeScaMat: Mat4 = M4.scale(V3.create(0.04, 0.08, 0.1));
+
+        for (const z of [0.14, -0.14]) {
+            const brakeTraMat: Mat4 = M4.translation(V3.create(-0.41, 0.05, z));
+
+            let brakeTransforms: Mat4 = M4.identity();
+            brakeTransforms = M4.multiply(brakeScaMat, brakeTransforms);
+            brakeTransforms = M4.multiply(brakeTraMat, brakeTransforms);
+            brakeTransforms = M4.multiply(carTransforms, brakeTransforms);
+
+            uniforms = {
+                u_world: brakeTransforms,
+                u_worldViewProjection: M4.multiply(viewProjectionMatrix, brakeTransforms),
+                u_worldInverseTransform: M4.transpose(M4.inverse(brakeTransforms)),
+                u_ambientColor: brakeAmbient,
+                u_diffuseColor: brakeColor,
+                u_specularColor: brakeColor,
+                u_shininess: this.object.shininess,
+            }
+
+            this.drawObject('cube', uniforms);
+        }
     }
 
     async render(deltaTime: number): Promise<number> {

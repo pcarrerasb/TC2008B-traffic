@@ -8,11 +8,13 @@ class Car(CellAgent):
         self.destination = destination
         self.path = nx.shortest_path(self.model.graph, self.cell.coordinate, self.destination.coordinate)[1:]
         self.blockedSteps = 0
+        self.stopped = False
 
     def step(self):
         if self.cell == self.destination:
             self.remove()
         else:
+            self.stopped = True
             nextCell = self.model.grid[self.path[0]]
             if any(isinstance(obj, Car) for obj in nextCell.agents):
                 self.blockedSteps += 1
@@ -25,6 +27,7 @@ class Car(CellAgent):
                 self.cell = nextCell
                 self.path.pop(0)
                 self.blockedSteps = 0
+                self.stopped = False
 
 class Traffic_Light(FixedAgent):
     def __init__(self, model, cell, state = False, timeToChange = 10):

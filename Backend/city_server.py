@@ -58,7 +58,7 @@ def getAgents():
             ]
 
             agentPositions = [
-                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1]}
+                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1], "stopped": a.stopped}
                 for (coordinate, a) in agents
             ]
 

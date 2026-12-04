@@ -47,6 +47,7 @@ export class Object3DProgram {
     readonly template: GeometryTemplate;
     id: string = 'none';
     oldPosArray: V3 = V3.create(0, 0, 0);
+    stopped: boolean = false;
 
     constructor(
         gl: WebGL2RenderingContext,
