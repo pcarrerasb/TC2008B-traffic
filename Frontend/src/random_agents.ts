@@ -94,13 +94,13 @@ class APIConnectionScene extends Scene {
 
     prepareCar(object: Object3DProgram, viewProjectionMatrix: Mat4, deltaTime: number): void {
 
-        const fract: number = Math.min(this.elapsed / this.settings.updateDelay, 1);
+        const fract: number = this.running ? Math.min(this.elapsed / this.settings.updateDelay, 1) : 1;
         const v3_old: Vec3 = object.oldPosArray as Vec3;
         const v3_dir: Vec3 = V3.subtract(object.posArray, v3_old);
         const v3_tra: Vec3 = V3.add(v3_old, V3.scale(v3_dir, fract));
         v3_tra[1] += 0.3;
 
-        if (V3.length(v3_dir) > 0) {
+        if (this.running && V3.length(v3_dir) > 0) {
             object.transforms.rr.y = Math.atan2(-v3_dir[2], v3_dir[0]);
             object.transforms.rr.x += deltaTime * 0.01;
         }
